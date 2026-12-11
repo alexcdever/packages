@@ -1,0 +1,169 @@
+name: Bump CardMind manifests
+
+# CardMind 的 nsh_release.yml 在 publish job 末尾发 repository_dispatch（event_type=cardmind-release）
+# 过来，本 workflow 只改该 channel 对应的两份清单。
+# 也可以手动触发验证：
+#   gh api -X POST repos/alexcdever/packages/dispatches \
+#     -f event_type=cardmind-release \
+#     -F 'client_payload[channel]=beta' \
+#     -F 'client_payload[tag]=beta-0.1.0-beta.56' \
+#     -F 'client_payload[version]=0.1.0-beta.56'
+on:
+  repository_dispatch:
+    types: [cardmind-release]
+
+permissions:
+  contents: write
+
+# 两个 release 挨着发时不并发改同一批文件。
+concurrency:
+  group: bump-cardmind-manifests
+  cancel-in-progress: false
+
+jobs:
+  bump:
+    name: Bump manifests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Update manifest for the released channel
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHANNEL: ${{ github.event.client_payload.channel }}
+          TAG: ${{ github.event.client_payload.tag }}
+          VERSION: ${{ github.event.client_payload.version }}
+          UPSTREAM_REPO: alexcdever/CardMind
+        run: |
+          set -euo pipefail
+
+          case "$CHANNEL" in
+            beta)   suffix="-beta" ;;
+            stable) suffix="" ;;
+            *) echo "::error::不支持的 channel: '$CHANNEL'（只接受 beta / stable）"; exit 1 ;;
+          esac
+          manifest="bucket/cardmind${suffix}.json"
+          cask="Casks/cardmind${suffix}.rb"
+
+          MANIFEST="$manifest" CASK="$cask" python3 - <<'PY'
+          import hashlib
+          import json
+          import os
+          import re
+          import subprocess
+          import sys
+          import tempfile
+          import urllib.request
+
+          repo = os.environ["UPSTREAM_REPO"]
+          channel = os.environ["CHANNEL"].strip()
+          tag = os.environ["TAG"].strip()
+          version = os.environ["VERSION"].strip()
+          manifest_path = os.environ["MANIFEST"]
+          cask_path = os.environ["CASK"]
+
+          if not tag or not version:
+              sys.exit("client_payload 缺 tag 或 version")
+
+          for path in (manifest_path, cask_path):
+              if not os.path.isfile(path):
+                  sys.exit(f"仓库里没有 {path}，无法就地 bump（channel={channel}）")
+
+          # 资产清单直接读 REST API（比 gh release view 的字段白名单稳，digest 一定有）
+          raw = subprocess.run(
+              ["gh", "api", f"repos/{repo}/releases/tags/{tag}", "--jq", ".assets"],
+              check=True, capture_output=True, text=True,
+          ).stdout
+          assets = json.loads(raw or "[]")
+          if not assets:
+              sys.exit(f"{repo} 的 release {tag} 没有资产")
+
+          def find(exact: str, pattern: str) -> dict:
+              for a in assets:
+                  if a.get("name") == exact:
+                      return a
+              cands = [a for a in assets if re.fullmatch(pattern, a.get("name", ""))]
+              if len(cands) == 1:
+                  return cands[0]
+              sys.exit(
+                  f"release {tag} 里找不到资产 {exact}；现有资产：{[a.get('name') for a in assets]}"
+              )
+
+          win = find(f"CardMind-Windows-x64-{version}.zip", r"CardMind-Windows-x64-.*\.zip")
+          mac = find(f"CardMind-macOS-arm64-{version}.dmg", r"CardMind-macOS-arm64-.*\.dmg")
+
+          def sha256_of(asset: dict) -> tuple[str, str]:
+              digest = (asset.get("digest") or "").strip()
+              m = re.fullmatch(r"sha256:([0-9a-fA-F]{64})", digest)
+              if m:
+                  return m.group(1).lower(), "assets[].digest"
+              # digest 字段缺失（老 release / 老 API）时下载实算，绝不手抄
+              url = asset["browser_download_url"]
+              with tempfile.TemporaryDirectory() as d:
+                  path = os.path.join(d, asset["name"])
+                  urllib.request.urlretrieve(url, path)
+                  h = hashlib.sha256()
+                  with open(path, "rb") as f:
+                      for chunk in iter(lambda: f.read(1 << 20), b""):
+                          h.update(chunk)
+              return h.hexdigest(), "下载实算"
+
+          win_sha, win_src = sha256_of(win)
+          mac_sha, mac_src = sha256_of(mac)
+
+          # ---- Scoop manifest：version / url / hash 三处 ----
+          with open(manifest_path, encoding="utf-8") as f:
+              manifest = json.load(f)
+          arch = manifest.setdefault("architecture", {}).setdefault("64bit", {})
+          manifest["version"] = version
+          arch["url"] = f"https://github.com/{repo}/releases/download/{tag}/{win['name']}"
+          arch["hash"] = win_sha
+          with open(manifest_path, "w", encoding="utf-8") as f:
+              json.dump(manifest, f, ensure_ascii=False, indent=2)
+              f.write("\n")
+
+          # ---- Homebrew cask：version / sha256 / url 三处 ----
+          with open(cask_path, encoding="utf-8") as f:
+              cask = f.read()
+
+          def replace(text: str, key: str, value: str) -> str:
+              new, n = re.subn(
+                  rf'(?m)^(\s*{key}\s+)"[^"]*"',
+                  lambda m: f'{m.group(1)}"{value}"',
+                  text,
+                  count=1,
+              )
+              if n != 1:
+                  sys.exit(f"{cask_path}: 没有唯一匹配的 `{key} \"...\"` 行")
+              return new
+
+          cask = replace(cask, "version", version)
+          cask = replace(cask, "sha256", mac_sha)
+          cask = replace(cask, "url", f"https://github.com/{repo}/releases/download/{tag}/{mac['name']}")
+          with open(cask_path, "w", encoding="utf-8") as f:
+              f.write(cask)
+
+          print(f"channel={channel} tag={tag} version={version}")
+          print(f"{manifest_path}: {win['name']} sha256={win_sha}（来源：{win_src}）")
+          print(f"{cask_path}: {mac['name']} sha256={mac_sha}（来源：{mac_src}）")
+          PY
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "$manifest" "$cask"
+          if git diff --cached --quiet; then
+            echo "清单已经是 ${CHANNEL} ${VERSION}，无需提交"
+            exit 0
+          fi
+          git commit -m "chore(cardmind): bump ${CHANNEL} to ${VERSION}"
+          for attempt in 1 2 3; do
+            if git push; then
+              echo "pushed on attempt ${attempt}"
+              exit 0
+            fi
+            echo "::warning::push 第 ${attempt} 次失败，rebase 后重试"
+            git pull --rebase --autostash origin "${GITHUB_REF_NAME}" || true
+            sleep 5
+          done
+          echo "::error::push 连续失败 3 次"
+          exit 1
