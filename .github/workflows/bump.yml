@@ -1,21 +1,33 @@
 name: Bump CardMind manifests
 
-# CardMind 的 nsh_release.yml 在 publish job 末尾发 repository_dispatch（event_type=cardmind-release）
-# 过来，本 workflow 只改该 channel 对应的两份清单。
-# 也可以手动触发验证：
-#   gh api -X POST repos/alexcdever/packages/dispatches \
-#     -f event_type=cardmind-release \
-#     -F 'client_payload[channel]=beta' \
-#     -F 'client_payload[tag]=beta-0.1.0-beta.56' \
-#     -F 'client_payload[version]=0.1.0-beta.56'
+# CardMind 仓库是公开仓，本 workflow 定时轮询其 release 列表：
+#   beta   轨道 = 最新 prerelease:true 且 tag 形如 beta-<semver> 的 release
+#   stable 轨道 = 最新 prerelease:false 且 tag 形如 v<semver> 的 release
+# 比清单新就更新对应两份文件（version + url + sha256/hash），否则什么都不做。
+#
+# 触发方式：
+#   schedule            每 30 分钟轮询两条轨道
+#   workflow_dispatch   手动跑（tracks 可选 all/beta/stable）
+#   repository_dispatch 兼容旧链路：client_payload.channel 指定轨道，
+#                       缺 channel 时按 all 处理
 on:
+  schedule:
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
+    inputs:
+      tracks:
+        description: '要检查更新的轨道'
+        required: false
+        default: all
+        type: choice
+        options: [all, beta, stable]
   repository_dispatch:
     types: [cardmind-release]
 
 permissions:
   contents: write
 
-# 两个 release 挨着发时不并发改同一批文件。
+# 定时轮询与手动触发不并发改同一批文件。
 concurrency:
   group: bump-cardmind-manifests
   cancel-in-progress: false
@@ -27,25 +39,19 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Update manifest for the released channel
+      - name: Poll CardMind releases and bump manifests
         env:
           GH_TOKEN: ${{ github.token }}
-          CHANNEL: ${{ github.event.client_payload.channel }}
-          TAG: ${{ github.event.client_payload.tag }}
-          VERSION: ${{ github.event.client_payload.version }}
           UPSTREAM_REPO: alexcdever/CardMind
+          DISPATCH_CHANNEL: ${{ github.event.client_payload.channel }}
+          DISPATCH_TAG: ${{ github.event.client_payload.tag }}
+          DISPATCH_VERSION: ${{ github.event.client_payload.version }}
+          INPUT_TRACKS: ${{ inputs.tracks }}
+          EVENT_NAME: ${{ github.event_name }}
         run: |
           set -euo pipefail
 
-          case "$CHANNEL" in
-            beta)   suffix="-beta" ;;
-            stable) suffix="" ;;
-            *) echo "::error::不支持的 channel: '$CHANNEL'（只接受 beta / stable）"; exit 1 ;;
-          esac
-          manifest="bucket/cardmind${suffix}.json"
-          cask="Casks/cardmind${suffix}.rb"
-
-          MANIFEST="$manifest" CASK="$cask" python3 - <<'PY'
+          python3 - <<'PY'
           import hashlib
           import json
           import os
@@ -56,48 +62,84 @@ jobs:
           import urllib.request
 
           repo = os.environ["UPSTREAM_REPO"]
-          channel = os.environ["CHANNEL"].strip()
-          tag = os.environ["TAG"].strip()
-          version = os.environ["VERSION"].strip()
-          manifest_path = os.environ["MANIFEST"]
-          cask_path = os.environ["CASK"]
+          event = os.environ["EVENT_NAME"]
 
-          if not tag or not version:
-              sys.exit("client_payload 缺 tag 或 version")
+          # ---- 决定本轮检查哪些轨道 ----
+          if event == "workflow_dispatch":
+              sel = (os.environ.get("INPUT_TRACKS") or "all").strip() or "all"
+          elif event == "repository_dispatch":
+              sel = (os.environ.get("DISPATCH_CHANNEL") or "all").strip() or "all"
+          else:
+              sel = "all"
+          if sel not in ("all", "beta", "stable"):
+              print(f"::warning::轨道选择 '{sel}' 无效，按 all 处理")
+              sel = "all"
+          tracks = ["beta", "stable"] if sel == "all" else [sel]
+          print(f"event={event} tracks={tracks}")
 
-          for path in (manifest_path, cask_path):
-              if not os.path.isfile(path):
-                  sys.exit(f"仓库里没有 {path}，无法就地 bump（channel={channel}）")
-
-          # 资产清单直接读 REST API（比 gh release view 的字段白名单稳，digest 一定有）
+          # ---- 拉取公开 release 列表（按创建时间倒序） ----
           raw = subprocess.run(
-              ["gh", "api", f"repos/{repo}/releases/tags/{tag}", "--jq", ".assets"],
+              ["gh", "api", f"repos/{repo}/releases", "--paginate"],
               check=True, capture_output=True, text=True,
           ).stdout
-          assets = json.loads(raw or "[]")
-          if not assets:
-              sys.exit(f"{repo} 的 release {tag} 没有资产")
+          releases = [r for r in json.loads(raw or "[]") if not r.get("draft")]
+          print(f"{repo} 共 {len(releases)} 个非 draft release")
 
-          def find(exact: str, pattern: str) -> dict:
+          # ---- semver 比较（无第三方依赖） ----
+          def parse_ver(s):
+              m = re.fullmatch(r"(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?", s.strip())
+              if not m:
+                  return None
+              pre = m.group(4)
+              if pre is None:
+                  ids = None
+              else:
+                  ids = tuple(
+                      (0, int(p)) if p.isdigit() else (1, p)
+                      for p in pre.split(".")
+                  )
+              return (int(m.group(1)), int(m.group(2)), int(m.group(3)), ids)
+
+          def ver_key(v):
+              major, minor, patch, pre = v
+              return (major, minor, patch, 1 if pre is None else 0, pre or ())
+
+          def newer(a, b):
+              return ver_key(a) > ver_key(b)
+
+          # ---- 每条轨道挑候选 release ----
+          def pick_beta():
+              for r in releases:
+                  if not r.get("prerelease"):
+                      continue
+                  m = re.fullmatch(r"beta-(\d+\.\d+\.\d+-[0-9A-Za-z.-]+)", r.get("tag_name") or "")
+                  if m:
+                      return r, m.group(1)
+              return None, None
+
+          def pick_stable():
+              for r in releases:
+                  if r.get("prerelease"):
+                      continue
+                  m = re.fullmatch(r"v(\d+\.\d+\.\d+)", r.get("tag_name") or "")
+                  if m:
+                      return r, m.group(1)
+              return None, None
+
+          pickers = {"beta": pick_beta, "stable": pick_stable}
+          suffixes = {"beta": "-beta", "stable": ""}
+
+          def find_asset(assets, name):
               for a in assets:
-                  if a.get("name") == exact:
+                  if a.get("name") == name:
                       return a
-              cands = [a for a in assets if re.fullmatch(pattern, a.get("name", ""))]
-              if len(cands) == 1:
-                  return cands[0]
-              sys.exit(
-                  f"release {tag} 里找不到资产 {exact}；现有资产：{[a.get('name') for a in assets]}"
-              )
+              return None
 
-          win = find(f"CardMind-Windows-x64-{version}.zip", r"CardMind-Windows-x64-.*\.zip")
-          mac = find(f"CardMind-macOS-arm64-{version}.dmg", r"CardMind-macOS-arm64-.*\.dmg")
-
-          def sha256_of(asset: dict) -> tuple[str, str]:
+          def sha256_of(asset, tag):
               digest = (asset.get("digest") or "").strip()
               m = re.fullmatch(r"sha256:([0-9a-fA-F]{64})", digest)
               if m:
                   return m.group(1).lower(), "assets[].digest"
-              # digest 字段缺失（老 release / 老 API）时下载实算，绝不手抄
               url = asset["browser_download_url"]
               with tempfile.TemporaryDirectory() as d:
                   path = os.path.join(d, asset["name"])
@@ -108,54 +150,102 @@ jobs:
                           h.update(chunk)
               return h.hexdigest(), "下载实算"
 
-          win_sha, win_src = sha256_of(win)
-          mac_sha, mac_src = sha256_of(mac)
+          bumped = []
+          for track in tracks:
+              suffix = suffixes[track]
+              manifest_path = f"bucket/cardmind{suffix}.json"
+              cask_path = f"Casks/cardmind{suffix}.rb"
+              if not all(os.path.isfile(p) for p in (manifest_path, cask_path)):
+                  print(f"::warning::{track} 轨道缺 {manifest_path} 或 {cask_path}，跳过")
+                  continue
 
-          # ---- Scoop manifest：version / url / hash 三处 ----
-          with open(manifest_path, encoding="utf-8") as f:
-              manifest = json.load(f)
-          arch = manifest.setdefault("architecture", {}).setdefault("64bit", {})
-          manifest["version"] = version
-          arch["url"] = f"https://github.com/{repo}/releases/download/{tag}/{win['name']}"
-          arch["hash"] = win_sha
-          with open(manifest_path, "w", encoding="utf-8") as f:
-              json.dump(manifest, f, ensure_ascii=False, indent=2)
-              f.write("\n")
+              release, version = pickers[track]()
+              if release is None:
+                  print(f"[{track}] 没有匹配的 release，跳过")
+                  continue
+              tag = release["tag_name"]
+              cand = parse_ver(version)
+              if cand is None:
+                  print(f"::warning::[{track}] tag {tag} 解析出的版本 '{version}' 不是 semver，跳过")
+                  continue
 
-          # ---- Homebrew cask：version / sha256 / url 三处 ----
-          with open(cask_path, encoding="utf-8") as f:
-              cask = f.read()
+              with open(manifest_path, encoding="utf-8") as f:
+                  manifest = json.load(f)
+              cur = parse_ver(manifest.get("version", ""))
+              if cur is not None and not newer(cand, cur):
+                  print(f"[{track}] 最新 release {tag} ({version}) 不比清单 {manifest['version']} 新，无需更新")
+                  continue
 
-          def replace(text: str, key: str, value: str) -> str:
-              new, n = re.subn(
-                  rf'(?m)^(\s*{key}\s+)"[^"]*"',
-                  lambda m: f'{m.group(1)}"{value}"',
-                  text,
-                  count=1,
-              )
-              if n != 1:
-                  sys.exit(f"{cask_path}: 没有唯一匹配的 `{key} \"...\"` 行")
-              return new
+              assets = release.get("assets") or []
+              names = [a.get("name") for a in assets]
+              win_name = f"CardMind-Windows-x64-{version}.zip"
+              mac_name = f"CardMind-macOS-arm64-{version}.dmg"
+              win = find_asset(assets, win_name)
+              mac = find_asset(assets, mac_name)
+              if win is None or mac is None:
+                  print(f"::warning::[{track}] {tag} 没有规范命名资产"
+                        f"（需要 {win_name} / {mac_name}；实际：{names}），跳过不更新")
+                  continue
 
-          cask = replace(cask, "version", version)
-          cask = replace(cask, "sha256", mac_sha)
-          cask = replace(cask, "url", f"https://github.com/{repo}/releases/download/{tag}/{mac['name']}")
-          with open(cask_path, "w", encoding="utf-8") as f:
-              f.write(cask)
+              win_sha, win_src = sha256_of(win, tag)
+              mac_sha, mac_src = sha256_of(mac, tag)
 
-          print(f"channel={channel} tag={tag} version={version}")
-          print(f"{manifest_path}: {win['name']} sha256={win_sha}（来源：{win_src}）")
-          print(f"{cask_path}: {mac['name']} sha256={mac_sha}（来源：{mac_src}）")
+              # ---- Scoop manifest ----
+              arch = manifest.setdefault("architecture", {}).setdefault("64bit", {})
+              manifest["version"] = version
+              arch["url"] = f"https://github.com/{repo}/releases/download/{tag}/{win_name}"
+              arch["hash"] = win_sha
+              with open(manifest_path, "w", encoding="utf-8") as f:
+                  json.dump(manifest, f, ensure_ascii=False, indent=2)
+                  f.write("\n")
+
+              # ---- Homebrew cask ----
+              with open(cask_path, encoding="utf-8") as f:
+                  cask = f.read()
+
+              def replace(text, key, value):
+                  new, n = re.subn(
+                      rf'(?m)^(\s*{key}\s+)"[^"]*"',
+                      lambda m: f'{m.group(1)}"{value}"',
+                      text,
+                      count=1,
+                  )
+                  if n != 1:
+                      sys.exit(f"{cask_path}: 没有唯一匹配的 `{key} \"...\"` 行")
+                  return new
+
+              cask = replace(cask, "version", version)
+              cask = replace(cask, "sha256", mac_sha)
+              cask = replace(cask, "url",
+                             f"https://github.com/{repo}/releases/download/{tag}/{mac_name}")
+              with open(cask_path, "w", encoding="utf-8") as f:
+                  f.write(cask)
+
+              print(f"[{track}] bump -> {version} (tag={tag})")
+              print(f"  {manifest_path}: {win_name} sha256={win_sha}（来源：{win_src}）")
+              print(f"  {cask_path}: {mac_name} sha256={mac_sha}（来源：{mac_src}）")
+              bumped.append(f"{track} to {version}")
+
+          if bumped:
+              msg = "chore(cardmind): bump " + ", ".join(bumped)
+              with open(os.environ["GITHUB_ENV"], "a") as f:
+                  f.write(f"BUMP_MSG={msg}\n")
+              print(msg)
+          else:
+              print("BUMPED=no")
           PY
 
+      - name: Commit and push if changed
+        run: |
+          set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add "$manifest" "$cask"
+          git add bucket/ Casks/
           if git diff --cached --quiet; then
-            echo "清单已经是 ${CHANNEL} ${VERSION}，无需提交"
+            echo "清单无变化，不产生 commit"
             exit 0
           fi
-          git commit -m "chore(cardmind): bump ${CHANNEL} to ${VERSION}"
+          git commit -m "${BUMP_MSG:-chore(cardmind): bump manifests (poll)}"
           for attempt in 1 2 3; do
             if git push; then
               echo "pushed on attempt ${attempt}"
