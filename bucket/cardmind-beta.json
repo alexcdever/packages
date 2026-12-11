@@ -1,10 +1,10 @@
 {
-  "version": "0.1.0-beta.55",
+  "version": "0.1.0-beta.56",
   "description": "跨设备笔记同步应用（NSH 前端 + Rust 内核，iroh 直连 + Loro CRDT）",
   "homepage": "https://github.com/alexcdever/CardMind",
   "architecture": {
     "64bit": {
-      "url": "https://github.com/alexcdever/CardMind/releases/download/beta-0.1.0-beta.55/CardMind-Windows-x64.zip",
+      "url": "https://github.com/alexcdever/CardMind/releases/download/beta-0.1.0-beta.56/CardMind-Windows-x64-0.1.0-beta.56.zip",
       "bin": "cardmind\\cardmind.exe",
       "shortcuts": [
         [
@@ -12,7 +12,7 @@
           "CardMind"
         ]
       ],
-      "hash": "b09b60947a7eb994c59b249fa4de0778394e9e969e0a096cda321d095c3795a5"
+      "hash": "383be3b6cc66d1308762d41149619e17155d89eb8f4edbb74d30acd6988505d2"
     }
   }
 }
