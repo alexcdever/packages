@@ -1,5 +1,5 @@
 cask "cardmind-beta" do
-  version "0.1.0-beta.56"
+  version "0.1.0-beta.55"
   sha256 "a15060d7bb381d3825a71d9add89ee428b1bb331edf9c5642fa08e4e2468bb60"
 
   url "https://github.com/alexcdever/CardMind/releases/download/beta-0.1.0-beta.56/CardMind-macOS-arm64-0.1.0-beta.56.dmg"

@@ -1,5 +1,5 @@
 {
-  "version": "0.1.0-beta.56",
+  "version": "0.1.0-beta.55",
   "description": "跨设备笔记同步应用（NSH 前端 + Rust 内核，iroh 直连 + Loro CRDT）",
   "homepage": "https://github.com/alexcdever/CardMind",
   "architecture": {
