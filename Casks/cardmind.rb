@@ -14,7 +14,7 @@ cask "cardmind" do
 
   postflight do
     system_command "xattr",
-                   args: ["-d", "com.apple.quarantine", "#{appdir}/cardmind.app"],
+                   args: ["-dr", "com.apple.quarantine", "#{appdir}/cardmind.app"],
                    must_succeed: false
   end
 

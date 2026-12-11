@@ -12,10 +12,11 @@ cask "cardmind-beta" do
   app "cardmind.app"
 
   # CI 产物是 ad hoc 签名、未公证，macOS 会弹「无法验证开发者」。
+  # -r 递归删：brew 实测 bundle 根删了但内层文件仍留 quarantine。
   # 属性不存在时 xattr 返回非 0，用 must_succeed: false 避免安装失败。
   postflight do
     system_command "xattr",
-                   args: ["-d", "com.apple.quarantine", "#{appdir}/cardmind.app"],
+                   args: ["-dr", "com.apple.quarantine", "#{appdir}/cardmind.app"],
                    must_succeed: false
   end
 
