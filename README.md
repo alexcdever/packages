@@ -52,43 +52,36 @@ brew install --cask cardmind-beta   # beta
 - 由 `bump.yml` 从 GitHub API 的 `assets[].digest`（形如 `sha256:<hex>`）写入，
   该字段是 GitHub 对上传资产实算的摘要；首版（beta.56）另外用 `curl` 下载后 `shasum -a 256` 复算核对过。
 
-## 自动 bump（跨仓 repository_dispatch）
+## 自动 bump（定时轮询）
 
-CardMind 的 `nsh_release.yml` 在 publish job 末尾会调一次：
+`.github/workflows/bump.yml` 每 30 分钟轮询一次 `alexcdever/CardMind` 的**公开** release
+（`gh api repos/alexcdever/CardMind/releases`，只用默认 `GITHUB_TOKEN`，零跨仓写权限）：
 
-```bash
-gh api -X POST repos/alexcdever/packages/dispatches \
-  -f event_type=cardmind-release \
-  -F 'client_payload[channel]=beta' \
-  -F 'client_payload[tag]=beta-0.1.0-beta.56' \
-  -F 'client_payload[version]=0.1.0-beta.56'
-```
+1. 两条轨道各取「semver 最大」的 release：beta = `prerelease: true` + tag `beta-<x.y.z-…>`；
+   stable = `prerelease: false` + tag `v<x.y.z>`（还没有 stable 时自动跳过）；
+   版本不比清单高、或资产命名不合规（缺 `CardMind-Windows-x64-<v>.zip` /
+   `CardMind-macOS-arm64-<v>.dmg`）的 release 一律跳过；
+2. 有变化才写对应轨道的两份清单（version / url / sha256|hash），没变化不产生空 commit；
+3. sha256 优先取 `assets[].digest`（`sha256:<hex>`），digest 缺失时下载资产实算；
+4. commit（`chore(cardmind): bump <track> to <version>`）并 push，push 失败会 rebase 重试。
 
-本仓 `.github/workflows/bump.yml` 收到后：
-
-1. 按 `channel` 只改对应的两份清单（beta → `cardmind-beta.json` + `cardmind-beta.rb`；stable → `cardmind.json` + `cardmind.rb`）；
-2. 用 `gh api repos/alexcdever/CardMind/releases/tags/<tag> --jq .assets` 取资产清单，优先用 `assets[].digest` 的 sha256；digest 缺失时下载资产实算；
-3. 写入 `version` / `url` / `sha256`（或 `hash`）三处；
-4. commit（`chore(cardmind): bump <channel> to <version>`）并 push，push 失败会 rebase 重试。
-
-> ⚠️ **CardMind 侧目前不能用 `github.token` 发这个 dispatch**：实测 workflow 自带的 `github.token`
-> 跨仓调 `POST /repos/<owner>/<repo>/dispatches` 返回 `403 Resource not accessible by integration`
-> （该接口要求对**目标仓**有 `contents: write`）。要真正打通，三选一：
-> 1. CardMind 里存一个只对 packages 有 `contents: write` 的 fine-grained PAT / GitHub App token；
-> 2. 给 CardMind 步骤加 `continue-on-error: true`，先不让发布流水线变红；
-> 3. 改成 packages 侧定时轮询（`on: schedule` 读 CardMind 的公开 release），完全不需要跨仓写权限。
+> **为什么不用跨仓 dispatch**：实测 workflow 自带的 `github.token` 跨仓调
+> `POST /repos/<owner>/<repo>/dispatches` 返回 `403 Resource not accessible by integration`
+> （该接口要求对**目标仓**有 `contents: write`）。轮询方案零 token、零跨仓写权限，
+> 代价是最长 ~30 分钟延迟。
 >
-> 本仓的 `bump.yml` 本身不依赖跨仓权限，用有 `repo` scope 的个人 token 手动 dispatch 即可跑通。
+> `repository_dispatch`（`event_type=cardmind-release`）仍保留作兼容触发：
+> `client_payload.channel`（`beta`/`stable`）只决定查哪条轨道，缺省两条都查；
+> 清单版本始终以 API 上 semver 最大的 release 为准，不直接信 payload。
 
-也可以手动触发验证：
+手动触发（可选轨道 all/beta/stable）：
 
 ```bash
+gh workflow run bump.yml --repo alexcdever/packages                    # 默认 all
+gh workflow run bump.yml --repo alexcdever/packages -f tracks=beta     # 只查 beta
+# 兼容的旧 dispatch 入口：
 gh api -X POST repos/alexcdever/packages/dispatches \
-  -f event_type=cardmind-release \
-  -F 'client_payload[channel]=beta' \
-  -F 'client_payload[tag]=beta-0.1.0-beta.56' \
-  -F 'client_payload[version]=0.1.0-beta.56' \
-  -F 'client_payload[build]=10056'
+  -f event_type=cardmind-release -F 'client_payload[channel]=beta'
 ```
 
 ## 目录结构

@@ -168,12 +168,14 @@ jobs:
 
               cands = newest(track)
               release = version = None
+              hit_version_gate = False
               for r, v in cands:
                   cand = parse_ver(v)
                   if cand is None:
                       print(f"::warning::[{track}] {r['tag_name']} 版本 '{v}' 不是 semver，跳过")
                       continue
                   if cur is not None and not newer(cand, cur):
+                      hit_version_gate = True
                       break  # 已不比清单新；再往下更旧，不用看
                   if has_named_assets(r, v):
                       release, version = r, v
@@ -184,10 +186,12 @@ jobs:
                         f"实际：{names}），看下一个")
 
               if release is None:
-                  if cands and cur is not None:
+                  if hit_version_gate:
                       print(f"[{track}] 清单 {manifest['version']} 已不低于上游最新，无需更新")
+                  elif cands:
+                      print(f"[{track}] 上游 release 都没有合规命名资产，跳过")
                   else:
-                      print(f"[{track}] 没有匹配的新 release，跳过")
+                      print(f"[{track}] 上游还没有该轨道的 release，跳过")
                   continue
               tag = release["tag_name"]
               assets = release.get("assets") or []
