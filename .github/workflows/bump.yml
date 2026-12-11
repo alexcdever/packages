@@ -108,25 +108,28 @@ jobs:
               return ver_key(a) > ver_key(b)
 
           # ---- 每条轨道挑候选 release ----
-          def pick_beta():
+          # 注意：不能依赖 API 返回的 created_at 顺序——release 重建/重发会打乱
+          # 时间序（上游 beta.9 的时间戳晚于 beta.10~15）。按 semver 取最大，
+          # 再要求资产命名合规（老命名资产不算合规候选，继续往下看）。
+          def newest(track):
+              want_pre = (track == "beta")
+              tag_re = (r"beta-(\d+\.\d+\.\d+-[0-9A-Za-z.-]+)" if track == "beta"
+                        else r"v(\d+\.\d+\.\d+)")
+              out = []
               for r in releases:
-                  if not r.get("prerelease"):
+                  if bool(r.get("prerelease")) != want_pre:
                       continue
-                  m = re.fullmatch(r"beta-(\d+\.\d+\.\d+-[0-9A-Za-z.-]+)", r.get("tag_name") or "")
+                  m = re.fullmatch(tag_re, r.get("tag_name") or "")
                   if m:
-                      return r, m.group(1)
-              return None, None
+                      out.append((r, m.group(1)))
+              out.sort(key=lambda t: ver_key(parse_ver(t[1])), reverse=True)
+              return out
 
-          def pick_stable():
-              for r in releases:
-                  if r.get("prerelease"):
-                      continue
-                  m = re.fullmatch(r"v(\d+\.\d+\.\d+)", r.get("tag_name") or "")
-                  if m:
-                      return r, m.group(1)
-              return None, None
+          def has_named_assets(release, version):
+              names = {a.get("name") for a in (release.get("assets") or [])}
+              return (f"CardMind-Windows-x64-{version}.zip" in names
+                      and f"CardMind-macOS-arm64-{version}.dmg" in names)
 
-          pickers = {"beta": pick_beta, "stable": pick_stable}
           suffixes = {"beta": "-beta", "stable": ""}
 
           def find_asset(assets, name):
@@ -159,33 +162,39 @@ jobs:
                   print(f"::warning::{track} 轨道缺 {manifest_path} 或 {cask_path}，跳过")
                   continue
 
-              release, version = pickers[track]()
-              if release is None:
-                  print(f"[{track}] 没有匹配的 release，跳过")
-                  continue
-              tag = release["tag_name"]
-              cand = parse_ver(version)
-              if cand is None:
-                  print(f"::warning::[{track}] tag {tag} 解析出的版本 '{version}' 不是 semver，跳过")
-                  continue
-
               with open(manifest_path, encoding="utf-8") as f:
                   manifest = json.load(f)
               cur = parse_ver(manifest.get("version", ""))
-              if cur is not None and not newer(cand, cur):
-                  print(f"[{track}] 最新 release {tag} ({version}) 不比清单 {manifest['version']} 新，无需更新")
-                  continue
 
+              cands = newest(track)
+              release = version = None
+              for r, v in cands:
+                  cand = parse_ver(v)
+                  if cand is None:
+                      print(f"::warning::[{track}] {r['tag_name']} 版本 '{v}' 不是 semver，跳过")
+                      continue
+                  if cur is not None and not newer(cand, cur):
+                      break  # 已不比清单新；再往下更旧，不用看
+                  if has_named_assets(r, v):
+                      release, version = r, v
+                      break
+                  names = [a.get("name") for a in (r.get("assets") or [])]
+                  print(f"::warning::[{track}] {r['tag_name']} 没有规范命名资产"
+                        f"（需要 CardMind-Windows-x64-{v}.zip / CardMind-macOS-arm64-{v}.dmg；"
+                        f"实际：{names}），看下一个")
+
+              if release is None:
+                  if cands and cur is not None:
+                      print(f"[{track}] 清单 {manifest['version']} 已不低于上游最新，无需更新")
+                  else:
+                      print(f"[{track}] 没有匹配的新 release，跳过")
+                  continue
+              tag = release["tag_name"]
               assets = release.get("assets") or []
-              names = [a.get("name") for a in assets]
               win_name = f"CardMind-Windows-x64-{version}.zip"
               mac_name = f"CardMind-macOS-arm64-{version}.dmg"
               win = find_asset(assets, win_name)
               mac = find_asset(assets, mac_name)
-              if win is None or mac is None:
-                  print(f"::warning::[{track}] {tag} 没有规范命名资产"
-                        f"（需要 {win_name} / {mac_name}；实际：{names}），跳过不更新")
-                  continue
 
               win_sha, win_src = sha256_of(win, tag)
               mac_sha, mac_src = sha256_of(mac, tag)
