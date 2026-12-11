@@ -1,0 +1,24 @@
+name: Cross-repo dispatch probe
+
+# 临时探针（验证完即删）：验证「A 仓 workflow 的 github.token 能否向 B 仓发 repository_dispatch」。
+# 结论决定 CardMind nsh_release.yml 的 Notify packages repo 步骤用 github.token 够不够。
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Dispatch to alexcdever/CardMind with this repo's github.token
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set +e
+          gh api -X POST "repos/alexcdever/CardMind/dispatches" \
+            -f event_type=cardmind-release \
+            -F 'client_payload[probe]=true' \
+            -i
+          echo "gh exit=$?"
