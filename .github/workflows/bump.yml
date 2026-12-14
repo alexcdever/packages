@@ -1,18 +1,20 @@
 name: Bump CardMind manifests
 
-# CardMind 仓库是公开仓，本 workflow 定时轮询其 release 列表：
+# 二进制已改为由本仓（alexcdever/packages）release 托管，发版手动进行，
+# 无需再轮询上游（原 CardMind 仓已私有化，也轮询不到）。因此 schedule 定时
+# 轮询已禁用，仅保留 workflow_dispatch 手动入口与 repository_dispatch 兼容入口。
+#
 #   beta   轨道 = 最新 prerelease:true 且 tag 形如 beta-<semver> 的 release
 #   stable 轨道 = 最新 prerelease:false 且 tag 形如 v<semver> 的 release
 # 比清单新就更新对应两份文件（version + url + sha256/hash），否则什么都不做。
 #
 # 触发方式：
-#   schedule            每 30 分钟轮询两条轨道
 #   workflow_dispatch   手动跑（tracks 可选 all/beta/stable）
 #   repository_dispatch 兼容旧链路：client_payload.channel 指定轨道，
 #                       缺 channel 时按 all 处理
 on:
-  schedule:
-    - cron: '*/30 * * * *'
+  # schedule:            # 已禁用：二进制托管本仓，发版手动，无需轮询上游
+  #   - cron: '*/30 * * * *'
   workflow_dispatch:
     inputs:
       tracks:

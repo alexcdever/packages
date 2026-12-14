@@ -2,10 +2,12 @@ cask "cardmind-beta" do
   version "0.1.0-beta.56"
   sha256 "a15060d7bb381d3825a71d9add89ee428b1bb331edf9c5642fa08e4e2468bb60"
 
-  url "https://github.com/alexcdever/CardMind/releases/download/beta-0.1.0-beta.56/CardMind-macOS-arm64-0.1.0-beta.56.dmg"
+  # 等待首个 beta release（包名/版本/hash 发布时再填）：以下 url 已按 packages 仓域名格式改写，
+  # 但对应的 beta 资产尚未在本仓 release 发布，当前不可安装。
+  url "https://github.com/alexcdever/packages/releases/download/beta-0.1.0-beta.56/CardMind-macOS-arm64-0.1.0-beta.56.dmg"
   name "CardMind"
   desc "跨设备笔记同步应用（iroh 直连 + Loro CRDT）"
-  homepage "https://github.com/alexcdever/CardMind"
+  homepage "https://github.com/alexcdever/packages"
 
   # DMG 由 `hdiutil create -srcfolder .nsh/out/cardmind.app` 生成，
   # 挂载后卷根就是小写的 cardmind.app（不是 CardMind.app）。

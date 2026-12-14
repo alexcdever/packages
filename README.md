@@ -1,36 +1,46 @@
 # CardMind packages
 
-[CardMind](https://github.com/alexcdever/CardMind) 的 Scoop bucket 与 Homebrew tap。
-两条轨道（track）分开装，互不覆盖：
+CardMind 的 Scoop bucket 与 Homebrew tap。**应用与 CLI 二进制由本仓 release 托管**
+（原 alexcdever/CardMind 仓已私有化，不再承担分发）。两条轨道（track）分开装，互不覆盖：
 
-| 轨道 | 包名 | 清单 |
-|------|------|------|
-| 正式版 stable | `cardmind` | `bucket/cardmind.json`、`Casks/cardmind.rb` |
-| 测试版 beta | `cardmind-beta` | `bucket/cardmind-beta.json`、`Casks/cardmind-beta.rb` |
+| 轨道 | 包名 | 清单 | 状态 |
+|------|------|------|------|
+| 正式版 stable | `cardmind` | `bucket/cardmind.json`、`Casks/cardmind.rb` | **v0.1.0 已发布** |
+| 测试版 beta | `cardmind-beta` | `bucket/cardmind-beta.json`、`Casks/cardmind-beta.rb` | 等待首个 beta release（暂不可安装） |
 
-> **stable 尚未发布**：CardMind 还没有 `v*.*.*` tag，`cardmind` / `cardmind` cask 目前是占位清单
-> （version `0.0.0`、sha256 全 0、URL 指向不存在的 release），安装会失败。首个正式版 tag 发布后，
-> `bump.yml` 会自动填入真实值。现在请用 beta 轨道。
+当前正式版：**v0.1.0**（tag `v0.1.0`，[release 页面](https://github.com/alexcdever/packages/releases/tag/v0.1.0)）。
+
+## 分发结构
+
+每次发版在**本仓**创建一个 GitHub release，资产包括：
+
+- `CardMind-macOS-arm64-<版本>.dmg` —— macOS（Apple Silicon）桌面应用，Homebrew cask 用它
+- `CardMind-Windows-x64-<版本>.zip` —— Windows 免安装包，Scoop 用它
+- `CardMind-Setup-<版本>.exe` —— Windows Inno Setup 安装器（手动下载用）
+- `cardmind-cli-macos-arm64` / `cardmind-cli-windows-x64.exe` —— 命令行工具
+- `SHA256SUMS.txt` —— 全部资产的 SHA-256 校验值
+
+清单里的 `url` 一律指向 `https://github.com/alexcdever/packages/releases/download/<tag>/<资产名>`。
 
 ## Scoop（Windows）
 
 ```powershell
 scoop bucket add alexcdever https://github.com/alexcdever/packages
-scoop install cardmind        # 正式版
-scoop install cardmind-beta   # beta
+scoop install cardmind        # 正式版 v0.1.0
+scoop install cardmind-beta   # beta（等待首个 beta release，暂不可安装）
 ```
 
 - 只提供 `64bit` 架构，装的是免安装的 `CardMind-Windows-x64-<版本>.zip`（不是 Inno 的 `CardMind-Setup-*.exe`）。
 - zip 解压后是 `cardmind\cardmind.exe`：命令行 shim 名为 `cardmind`，开始菜单有「CardMind」快捷方式。
-- 更新：`scoop update cardmind-beta`（清单里没写 `checkver`，版本由本仓 CI 推送，见下文）。
+- 更新：`scoop update cardmind`（清单里没写 `checkver`，版本由发版时手动写入本仓）。
 
 ## Homebrew（macOS）
 
 ```bash
 brew tap alexcdever/packages https://github.com/alexcdever/packages
 brew trust alexcdever/packages     # Homebrew 7 起，第三方 tap 要先信任才能装
-brew install --cask cardmind        # 正式版
-brew install --cask cardmind-beta   # beta
+brew install --cask cardmind        # 正式版 v0.1.0
+brew install --cask cardmind-beta   # beta（等待首个 beta release，暂不可安装）
 ```
 
 - **tap 必须带 URL**：`brew tap alexcdever/packages` 会去找 `alexcdever/homebrew-packages`
@@ -41,38 +51,24 @@ brew install --cask cardmind-beta   # beta
   beta 与正式版装的是同一个路径，不能共存。
 - 安装后 `postflight` 会去掉 `com.apple.quarantine`；产物是 ad hoc 签名、未公证，
   首次打开仍可能被 Gatekeeper 拦，按提示在「系统设置 → 隐私与安全性」里放行。
-- 卸载：`brew uninstall --cask cardmind-beta`；连数据一起清：`brew uninstall --cask --zap cardmind-beta`。
+- 卸载：`brew uninstall --cask cardmind`；连数据一起清：`brew uninstall --cask --zap cardmind`。
 
 ## 清单里的校验值从哪来
 
-`sha256` 一律取自 CardMind release 资产的**真实内容**，不是手抄：
+`sha256` 一律取自 release 资产的**真实内容**，不是手抄：
 
-- `bucket/cardmind-beta.json` 的 `hash` = `CardMind-Windows-x64-<版本>.zip` 的 SHA-256；
-- `Casks/cardmind-beta.rb` 的 `sha256` = `CardMind-macOS-arm64-<版本>.dmg` 的 SHA-256；
-- 由 `bump.yml` 从 GitHub API 的 `assets[].digest`（形如 `sha256:<hex>`）写入，
-  该字段是 GitHub 对上传资产实算的摘要；首版（beta.56）另外用 `curl` 下载后 `shasum -a 256` 复算核对过。
+- `bucket/cardmind.json` 的 `hash` = `CardMind-Windows-x64-<版本>.zip` 的 SHA-256；
+- `Casks/cardmind.rb` 的 `sha256` = `CardMind-macOS-arm64-<版本>.dmg` 的 SHA-256；
+- 每次发版随资产附 `SHA256SUMS.txt`，可与清单交叉核对。
 
-## 自动 bump（定时轮询）
+## 发版与 bump workflow
 
-`.github/workflows/bump.yml` 每 30 分钟轮询一次 `alexcdever/CardMind` 的**公开** release
-（`gh api repos/alexcdever/CardMind/releases`，只用默认 `GITHUB_TOKEN`，零跨仓写权限）：
+二进制托管在本仓，发版为手动流程：构建产物 → 上传本仓 release → 手动更新两份 stable 清单
+（version / url / sha256|hash）→ commit push。
 
-1. 两条轨道各取「semver 最大」的 release：beta = `prerelease: true` + tag `beta-<x.y.z-…>`；
-   stable = `prerelease: false` + tag `v<x.y.z>`（还没有 stable 时自动跳过）；
-   版本不比清单高、或资产命名不合规（缺 `CardMind-Windows-x64-<v>.zip` /
-   `CardMind-macOS-arm64-<v>.dmg`）的 release 一律跳过；
-2. 有变化才写对应轨道的两份清单（version / url / sha256|hash），没变化不产生空 commit；
-3. sha256 优先取 `assets[].digest`（`sha256:<hex>`），digest 缺失时下载资产实算；
-4. commit（`chore(cardmind): bump <track> to <version>`）并 push，push 失败会 rebase 重试。
-
-> **为什么不用跨仓 dispatch**：实测 workflow 自带的 `github.token` 跨仓调
-> `POST /repos/<owner>/<repo>/dispatches` 返回 `403 Resource not accessible by integration`
-> （该接口要求对**目标仓**有 `contents: write`）。轮询方案零 token、零跨仓写权限，
-> 代价是最长 ~30 分钟延迟。
->
-> `repository_dispatch`（`event_type=cardmind-release`）仍保留作兼容触发：
-> `client_payload.channel`（`beta`/`stable`）只决定查哪条轨道，缺省两条都查；
-> 清单版本始终以 API 上 semver 最大的 release 为准，不直接信 payload。
+`.github/workflows/bump.yml` 的定时轮询**已禁用**（原轮询对象 alexcdever/CardMind 已私有化，
+且发版手动进行，无需轮询上游）。`workflow_dispatch` 手动入口与 `repository_dispatch` 兼容入口保留，
+供将来恢复自动化时使用。
 
 手动触发（可选轨道 all/beta/stable）：
 
