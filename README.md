@@ -5,10 +5,10 @@ CardMind 的 Scoop bucket 与 Homebrew tap。**应用与 CLI 二进制由本仓 
 
 | 轨道 | 包名 | 清单 | 状态 |
 |------|------|------|------|
-| 正式版 stable | `cardmind` | `bucket/cardmind.json`、`Casks/cardmind.rb` | **v0.1.0 已发布** |
+| 正式版 stable | `cardmind` | `bucket/cardmind.json`、`Casks/cardmind.rb` | **v0.1.1 已发布** |
 | 测试版 beta | `cardmind-beta` | `bucket/cardmind-beta.json`、`Casks/cardmind-beta.rb` | 等待首个 beta release（暂不可安装） |
 
-当前正式版：**v0.1.0**（tag `v0.1.0`，[release 页面](https://github.com/alexcdever/packages/releases/tag/v0.1.0)）。
+当前正式版：**v0.1.1**（tag `v0.1.1`，[release 页面](https://github.com/alexcdever/packages/releases/tag/v0.1.1)）。
 
 ## 分发结构
 
@@ -26,7 +26,7 @@ CardMind 的 Scoop bucket 与 Homebrew tap。**应用与 CLI 二进制由本仓 
 
 ```powershell
 scoop bucket add alexcdever https://github.com/alexcdever/packages
-scoop install cardmind        # 正式版 v0.1.0
+scoop install cardmind        # 正式版 v0.1.1
 scoop install cardmind-beta   # beta（等待首个 beta release，暂不可安装）
 ```
 
@@ -39,7 +39,7 @@ scoop install cardmind-beta   # beta（等待首个 beta release，暂不可安�
 ```bash
 brew tap alexcdever/packages https://github.com/alexcdever/packages
 brew trust alexcdever/packages     # Homebrew 7 起，第三方 tap 要先信任才能装
-brew install --cask cardmind        # 正式版 v0.1.0
+brew install --cask cardmind        # 正式版 v0.1.1
 brew install --cask cardmind-beta   # beta（等待首个 beta release，暂不可安装）
 ```
 
