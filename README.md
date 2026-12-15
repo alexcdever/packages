@@ -66,19 +66,11 @@ brew install --cask cardmind-beta   # beta（等待首个 beta release，暂不�
 二进制托管在本仓，发版为手动流程：构建产物 → 上传本仓 release → 手动更新两份 stable 清单
 （version / url / sha256|hash）→ commit push。
 
-`.github/workflows/bump.yml` 的定时轮询**已禁用**（原轮询对象 alexcdever/CardMind 已私有化，
-且发版手动进行，无需轮询上游）。`workflow_dispatch` 手动入口与 `repository_dispatch` 兼容入口保留，
-供将来恢复自动化时使用。
-
-手动触发（可选轨道 all/beta/stable）：
-
-```bash
-gh workflow run bump.yml --repo alexcdever/packages                    # 默认 all
-gh workflow run bump.yml --repo alexcdever/packages -f tracks=beta     # 只查 beta
-# 兼容的旧 dispatch 入口：
-gh api -X POST repos/alexcdever/packages/dispatches \
-  -f event_type=cardmind-release -F 'client_payload[channel]=beta'
-```
+`.github/workflows/bump.yml` 的定时轮询**已禁用**。注意：该 workflow 的轮询对象仍是已私有化的
+alexcdever/CardMind，仓库自带的 `github.token` 跨仓读不到私有 release（私有化后全部 schedule
+运行均失败），所以**整个 bump workflow 目前已不可用**——`workflow_dispatch` 与 `repository_dispatch`
+入口虽在代码里保留，触发后也只会同样失败，别把它们当作可用的发版手段。将来若要恢复自动化，
+需要先把轮询对象改成本仓（或恢复上游可见性）再启用。
 
 ## 目录结构
 
