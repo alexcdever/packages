@@ -1,7 +1,10 @@
 # CardMind packages
 
 CardMind 的 Scoop bucket 与 Homebrew tap。**应用与 CLI 二进制由本仓 release 托管**
-（原 alexcdever/CardMind 仓已私有化，不再承担分发）。两条轨道（track）分开装，互不覆盖：
+（原 alexcdever/CardMind 仓已私有化，不再承担分发）。两条轨道（track）的包名与清单文件各自独立
+（`cardmind` / `cardmind-beta`），但声明的安装目标是同一套：Homebrew 都装到 `/Applications/cardmind.app`，
+Scoop 的 `bin` 都是 `cardmind\cardmind.exe`（命令名 `cardmind`、快捷方式「CardMind」），
+所以同一台机器上装两条轨道会撞同一个应用路径与命令名。
 
 | 轨道 | 包名 | 清单 | 状态 |
 |------|------|------|------|
@@ -21,6 +24,10 @@ CardMind 的 Scoop bucket 与 Homebrew tap。**应用与 CLI 二进制由本仓 
 - `SHA256SUMS.txt` —— 全部资产的 SHA-256 校验值
 
 清单里的 `url` 一律指向 `https://github.com/alexcdever/packages/releases/download/<tag>/<资产名>`。
+
+tag 与资产名的对应关系（以现有清单为准）：stable 的 tag 是 `v<版本>`，beta 的 tag 是 `beta-<版本>`，
+而资产名里的 `<版本>` 不带 tag 前缀——`v0.1.2` 配 `CardMind-Windows-x64-0.1.2.zip`，
+`beta-0.1.0-beta.56` 配 `CardMind-Windows-x64-0.1.0-beta.56.zip`。
 
 ## Scoop（Windows）
 
@@ -83,5 +90,7 @@ alexcdever/CardMind，仓库自带的 `github.token` 跨仓读不到私有 relea
 ├── Casks/
 │   ├── cardmind.rb           # stable（Homebrew cask）
 │   └── cardmind-beta.rb      # beta（Homebrew cask）
+├── docs/
+│   └── spec-lifecycle.md     # 文档结构规范（ADR + 现状）
 └── .github/workflows/bump.yml
 ```
