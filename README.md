@@ -4,7 +4,7 @@ CardMind 的 Scoop bucket 与 Homebrew tap。**应用与 CLI 二进制由本仓 
 （原 alexcdever/CardMind 仓已私有化，不再承担分发）。两种包管理器的清单都只安装桌面应用，
 不安装独立的 `cardmind-cli`。Scoop 的 `cardmind` 命令启动的是桌面应用。
 
-正式版和测试版的包名不同，但在同一 Homebrew 应用目录下会占用同一个 `cardmind.app`，
+正式版和测试版的包名不同，但在默认大小写不敏感的 APFS 上会占用同一个 `cardmind.app` 位置，
 在 Scoop 下会使用相同的命令名 `cardmind` 和快捷方式名「CardMind」。请只选一条轨道安装。
 
 | 轨道 | 包名 | 清单 | 状态 |
@@ -15,8 +15,8 @@ CardMind 的 Scoop bucket 与 Homebrew tap。**应用与 CLI 二进制由本仓 
 当前正式版：**v0.1.2**（tag `v0.1.2`，[release 页面](https://github.com/alexcdever/packages/releases/tag/v0.1.2)）。
 
 当前测试版：**0.1.0-beta.1**（tag `beta-0.1.0-beta.1`，[release 页面](https://github.com/alexcdever/packages/releases/tag/beta-0.1.0-beta.1)）。
-这是 Go 重写后的首个 beta，用于验证分发链路；产物未签名、未公证：macOS 首次打开需在
-「系统设置 → 隐私与安全性」手动放行 Gatekeeper，Windows 运行时会弹 SmartScreen 提示。
+这是 Go 重写后的首个 beta，用于验证分发链路；macOS 产物是 ad hoc 签名、未公证，Windows 产物未签名。
+macOS 首次打开可能需在「系统设置 → 隐私与安全性」手动放行 Gatekeeper，Windows 运行时会弹 SmartScreen 提示。
 
 ## 分发结构
 
@@ -47,7 +47,7 @@ scoop install cardmind-beta   # 测试版 0.1.0-beta.1
 - 只提供 `64bit` 架构，装的是免安装的 `CardMind-Windows-x64-<版本>.zip`（不是 `CardMind-Setup-*.exe`）。
 - zip 解压后是 `cardmind\cardmind.exe`：命令行 shim 名为 `cardmind`，开始菜单有「CardMind」快捷方式。
 - 更新：`scoop update cardmind` / `scoop update cardmind-beta`（清单里没写 `checkver`，版本由发版时手动写入本仓）。
-- 测试版未签名，首次运行会有 SmartScreen 提示。
+- 测试版 Windows 产物未签名，首次运行会有 SmartScreen 提示。
 
 ## Homebrew（macOS）
 
@@ -88,8 +88,8 @@ brew install --cask cardmind-beta   # 测试版 0.1.0-beta.1
 
 ## 发版与 bump workflow
 
-二进制托管在本仓，发版为手动流程：构建产物 → 上传本仓 release → 手动更新两份 stable 清单
-（version / url / sha256|hash）→ commit push。
+二进制托管在本仓，发版为手动流程：构建产物 → 上传本仓 release → 手动更新对应轨道的两份清单
+（stable 或 beta；version / url / sha256|hash）→ commit push。
 
 **不要用 [bump 工作流](.github/workflows/bump.yml) 发布本仓版本。** 定时轮询已禁用，保留的两个入口都不创建 release，也不上传资产。
 `UPSTREAM_REPO` 仍指向私有仓 `alexcdever/CardMind`。工作流使用本仓的 `github.token` 查询该仓的 release，
