@@ -10,12 +10,13 @@ CardMind 的 Scoop bucket 与 Homebrew tap。**应用与 CLI 二进制由本仓 
 | 轨道 | 包名 | 清单 | 状态 |
 |------|------|------|------|
 | 正式版 stable | `cardmind` | `bucket/cardmind.json`、`Casks/cardmind.rb` | **v0.1.2 已发布** |
-| 测试版 beta | `cardmind-beta` | `bucket/cardmind-beta.json`、`Casks/cardmind-beta.rb` | **0.1.0-beta.1 已发布（Go 重写首个 beta）** |
+| 测试版 beta | `cardmind-beta` | `bucket/cardmind-beta.json`、`Casks/cardmind-beta.rb` | **0.1.0-beta.2 已发布（多设备 E2EE + 附件 + CLI）** |
 
 当前正式版：**v0.1.2**（tag `v0.1.2`，[release 页面](https://github.com/alexcdever/packages/releases/tag/v0.1.2)）。
 
-当前测试版：**0.1.0-beta.1**（tag `beta-0.1.0-beta.1`，[release 页面](https://github.com/alexcdever/packages/releases/tag/beta-0.1.0-beta.1)）。
-这是 Go 重写后的首个 beta，用于验证分发链路；macOS 产物是 ad hoc 签名、未公证，Windows 产物未签名。
+当前测试版：**0.1.0-beta.2**（tag `beta-0.1.0-beta.2`，[release 页面](https://github.com/alexcdever/packages/releases/tag/beta-0.1.0-beta.2)）。
+这是 Go 重写后的第二个 beta，包含多设备端到端加密（E2EE）、跨助记词附件共享、设置跨设备传播、
+新 CLI 命令、附件 UI、Onboarding 抽词验证与 emoji 搜索。macOS 产物是 ad hoc 签名、未公证，Windows 产物未签名；
 macOS 首次打开可能需在「系统设置 → 隐私与安全性」手动放行 Gatekeeper，Windows 运行时会弹 SmartScreen 提示。
 
 ## 分发结构
@@ -25,23 +26,25 @@ macOS 首次打开可能需在「系统设置 → 隐私与安全性」手动放
 - `CardMind-macOS-arm64-<版本>.dmg` —— macOS（Apple Silicon）桌面应用，Homebrew cask 用它
 - `CardMind-Windows-x64-<版本>.zip` —— Windows 免安装包，Scoop 用它
 - `CardMind-Setup-<版本>.exe` —— Windows 安装器（NSGo 生成，未签名，手动下载用）
+- `CardMind-Linux-x64-<版本>.AppImage` —— Linux x86_64 免安装包，手动下载用
 - `cardmind-cli-macos-arm64` / `cardmind-cli-windows-x64.exe` —— 命令行工具
 - `SHA256SUMS.txt` —— 全部资产的 SHA-256 校验值
 
-beta 首发 `0.1.0-beta.1` 只发 DMG、ZIP、Setup 与校验值，未附 CLI 二进制。
+beta 轨道 `0.1.0-beta.1` 起只发 DMG、ZIP、Setup 与校验值；`0.1.0-beta.2` 增加 Linux AppImage，
+仍不附独立 CLI 二进制。CLI 是单独的 `go/cmd/cardmind-cli` 构建目标，需要从源码自行构建。
 
 清单里的 `url` 一律指向 `https://github.com/alexcdever/packages/releases/download/<tag>/<资产名>`。
 
 tag 与资产名的对应关系（以现有清单为准）：stable 的 tag 是 `v<版本>`，beta 的 tag 是 `beta-<版本>`，
 而资产名里的 `<版本>` 不带 tag 前缀——`v0.1.2` 配 `CardMind-Windows-x64-0.1.2.zip`，
-`beta-0.1.0-beta.1` 配 `CardMind-Windows-x64-0.1.0-beta.1.zip`。
+`beta-0.1.0-beta.2` 配 `CardMind-Windows-x64-0.1.0-beta.2.zip`。
 
 ## Scoop（Windows）
 
 ```powershell
 scoop bucket add alexcdever https://github.com/alexcdever/packages
 scoop install cardmind        # 正式版 v0.1.2
-scoop install cardmind-beta   # 测试版 0.1.0-beta.1
+scoop install cardmind-beta   # 测试版 0.1.0-beta.2
 ```
 
 - 只提供 `64bit` 架构，装的是免安装的 `CardMind-Windows-x64-<版本>.zip`（不是 `CardMind-Setup-*.exe`）。
@@ -55,7 +58,7 @@ scoop install cardmind-beta   # 测试版 0.1.0-beta.1
 brew tap alexcdever/packages https://github.com/alexcdever/packages
 brew trust alexcdever/packages     # Homebrew 7 起，第三方 tap 要先信任才能装
 brew install --cask cardmind        # 正式版 v0.1.2
-brew install --cask cardmind-beta   # 测试版 0.1.0-beta.1
+brew install --cask cardmind-beta   # 测试版 0.1.0-beta.2
 ```
 
 - **tap 必须带 URL**：`brew tap alexcdever/packages` 会去找 `alexcdever/homebrew-packages`
@@ -74,6 +77,19 @@ brew install --cask cardmind-beta   # 测试版 0.1.0-beta.1
     `~/Library/Caches/com.cardmind.go`、`~/Library/Logs/com.cardmind.go`
   切换版本时如需保留数据，不要加 `--zap`。
 
+## Linux（AppImage）
+
+测试版 `0.1.0-beta.2` 起提供 Linux x86_64 AppImage，没有对应的包管理器清单，直接下载运行：
+
+```bash
+curl -LO https://github.com/alexcdever/packages/releases/download/beta-0.1.0-beta.2/CardMind-Linux-x64-0.1.0-beta.2.AppImage
+chmod +x CardMind-Linux-x64-0.1.0-beta.2.AppImage
+./CardMind-Linux-x64-0.1.0-beta.2.AppImage
+```
+
+- 产物未签名，首次运行可能需要在文件管理器里允许执行，或按发行版要求安装 FUSE。
+- 依赖 GTK 4（deb 包声明为 `libgtk-4-1`）；不带 FUSE 的环境可用 `--appimage-extract-and-run` 运行。
+
 ## 核对清单里的校验值
 
 按文件名对照 release 的 `SHA256SUMS.txt`，核对正式版清单中对应的 SHA-256：
@@ -82,8 +98,9 @@ brew install --cask cardmind-beta   # 测试版 0.1.0-beta.1
 |---|---|
 | `bucket/cardmind.json` → `architecture.64bit.hash` | `CardMind-Windows-x64-<版本>.zip` |
 | `Casks/cardmind.rb` → `sha256` | `CardMind-macOS-arm64-<版本>.dmg` |
+| `SHA256SUMS.txt`（beta 含 Linux） | `CardMind-Linux-x64-<版本>.AppImage` |
 
-测试版清单与正式版一样指向本仓 release 资产，当前版本 `0.1.0-beta.1`；`hash` / `sha256`
+测试版清单与正式版一样指向本仓 release 资产，当前版本 `0.1.0-beta.2`；`hash` / `sha256`
 可对照 release 的 `SHA256SUMS.txt` 核验。
 
 ## 发版与 bump workflow

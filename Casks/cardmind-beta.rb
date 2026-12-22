@@ -1,8 +1,8 @@
 cask "cardmind-beta" do
-  version "0.1.0-beta.1"
-  sha256 "0e7d82b9242d7e9716c9df1bdf3ef35bcaadca7ca5c9cefadc5ed15fbddb08ec"
+  version "0.1.0-beta.2"
+  sha256 "79c512ee60dde0f2913a476589eb65dc923198f65ea83a07d316e9f8aeab5d7f"
 
-  url "https://github.com/alexcdever/packages/releases/download/beta-0.1.0-beta.1/CardMind-macOS-arm64-0.1.0-beta.1.dmg"
+  url "https://github.com/alexcdever/packages/releases/download/beta-0.1.0-beta.2/CardMind-macOS-arm64-0.1.0-beta.2.dmg"
   name "CardMind"
   desc "跨设备笔记同步应用（Go + NSGo；SQLCipher 加密，libp2p 同步）"
   homepage "https://github.com/alexcdever/packages"

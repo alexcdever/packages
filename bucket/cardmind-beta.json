@@ -1,10 +1,10 @@
 {
-  "version": "0.1.0-beta.1",
+  "version": "0.1.0-beta.2",
   "description": "跨设备笔记同步应用（Go + NSGo；SQLCipher 加密，libp2p 同步）",
   "homepage": "https://github.com/alexcdever/packages",
   "architecture": {
     "64bit": {
-      "url": "https://github.com/alexcdever/packages/releases/download/beta-0.1.0-beta.1/CardMind-Windows-x64-0.1.0-beta.1.zip",
+      "url": "https://github.com/alexcdever/packages/releases/download/beta-0.1.0-beta.2/CardMind-Windows-x64-0.1.0-beta.2.zip",
       "bin": "cardmind\\cardmind.exe",
       "shortcuts": [
         [
@@ -12,7 +12,7 @@
           "CardMind"
         ]
       ],
-      "hash": "a298525b2d34e2060f502e385850ea7f9189c34bf82e8b3c94c9a15f2688af96"
+      "hash": "c4a1525f308671e234faa1becf49ee48d571ba0e78ec0282f5c8d5018ba977f1"
     }
   }
 }
