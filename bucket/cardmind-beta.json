@@ -1,11 +1,10 @@
 {
-  "version": "0.1.0-beta.56",
-  "description": "跨设备笔记同步应用（NSH 前端 + Rust 内核，iroh 直连 + Loro CRDT）",
+  "version": "0.1.0-beta.1",
+  "description": "跨设备笔记同步应用（Go + NSGo；SQLCipher 加密，libp2p 同步）",
   "homepage": "https://github.com/alexcdever/packages",
-  "notes": "等待首个 beta release（包名/版本/hash 发布时再填）：当前 url 已按 packages 仓域名格式改写，但对应 beta 资产尚未在本仓 release 发布，暂不可安装。",
   "architecture": {
     "64bit": {
-      "url": "https://github.com/alexcdever/packages/releases/download/beta-0.1.0-beta.56/CardMind-Windows-x64-0.1.0-beta.56.zip",
+      "url": "https://github.com/alexcdever/packages/releases/download/beta-0.1.0-beta.1/CardMind-Windows-x64-0.1.0-beta.1.zip",
       "bin": "cardmind\\cardmind.exe",
       "shortcuts": [
         [
@@ -13,7 +12,7 @@
           "CardMind"
         ]
       ],
-      "hash": "383be3b6cc66d1308762d41149619e17155d89eb8f4edbb74d30acd6988505d2"
+      "hash": "a298525b2d34e2060f502e385850ea7f9189c34bf82e8b3c94c9a15f2688af96"
     }
   }
 }
