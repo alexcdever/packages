@@ -115,7 +115,7 @@ chmod +x CardMind-Linux-x64-0.1.0-beta.2.AppImage
 ## 发版与 bump workflow
 
 二进制托管在本仓，发版为手动流程：在别处构建产物 → 上传本仓 release → 手动更新对应轨道的两份清单
-（stable 或 beta；version / url / sha256|hash）→ commit push。本仓没有在 CI 里重新计算或回填
+（stable 或 beta；version / url / sha256|hash）→ commit push。本仓的发版流程没有 CI 重新计算或回填
 release 资产校验值的环节。
 
 **不要用 [bump 工作流](.github/workflows/bump.yml) 发布本仓版本。** 定时轮询已禁用，保留的两个入口都不创建 release，也不上传资产。
@@ -131,6 +131,8 @@ release 资产校验值的环节。
 | `repository_dispatch`（事件类型 `cardmind-release`） | `client_payload.channel`，取值同上；`tag` 和 `version` 不参与选版 |
 
 轨道参数缺失、为空或无效时按 `all` 处理，先检查 beta，再检查 stable。
+
+工作流通过 concurrency group `bump-cardmind-manifests` 串行执行，且不取消进行中的运行，避免并发写清单。
 
 ### 查询成功后的清单更新逻辑
 
