@@ -1,8 +1,8 @@
 # CardMind packages
 
 CardMind 的 Scoop bucket 与 Homebrew tap。**应用二进制由本仓 release 托管，stable release 另附 CLI
-二进制**（原 alexcdever/CardMind 仓已私有化，不再承担分发）。本仓只有分发清单、更新工作流和
-这份说明，没有应用源码或构建脚本；二进制在别处构建后手动上传到本仓 release。
+二进制**（原 alexcdever/CardMind 仓已私有化，不再承担分发）。本仓只有分发清单、更新工作流和文档，
+没有应用源码或构建脚本；二进制在别处构建后手动上传到本仓 release。
 
 两种包管理器的清单都只安装桌面应用，不安装独立的 `cardmind-cli`。Scoop 的 `cardmind` 命令启动的是桌面应用。
 
