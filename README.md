@@ -121,14 +121,14 @@ release 资产校验值的环节。
 **不要用 [bump 工作流](.github/workflows/bump.yml) 发布本仓版本。** 定时轮询已禁用，保留的两个入口都不创建 release，也不上传资产。
 `UPSTREAM_REPO` 仍指向已私有化的 `alexcdever/CardMind`。工作流使用本仓的 `github.token`
 查询该仓的 release，没有跨仓读取权限时会在查询阶段失败。即使查询成功，写回清单时也会用这个上游仓名
-拼接下载 URL，而不是指向 `alexcdever/packages`；它只改 `bucket/` 与 `Casks/` 下的四个清单文件。
+拼接下载 URL，而不是指向 `alexcdever/packages`；每次只改所选轨道在 `bucket/` 与 `Casks/` 下对应的两份清单，不碰其他文件。
 
 ### 保留的触发接口
 
 | 事件 | 轨道参数 |
 |---|---|
 | `workflow_dispatch`（手动触发） | `inputs.tracks`，可选 `all`（默认）、`beta`、`stable` |
-| `repository_dispatch`（事件类型 `cardmind-release`） | `client_payload.channel`，取值同上；`tag` 和 `version` 不参与选版 |
+| `repository_dispatch`（事件类型 `cardmind-release`） | `client_payload.channel`，取值同上；`tag` 和 `version` 读取后未使用，不参与任何处理 |
 
 轨道参数缺失、为空或无效时按 `all` 处理，先检查 beta，再检查 stable。
 
@@ -142,7 +142,7 @@ release 资产校验值的环节。
    基准可解析时只考虑更高版本，因此同版本重发不会刷新校验值；基准解析失败时不做版本比较。
    候选必须同时包含上文命名的 Windows ZIP 和 macOS DMG，缺一就继续检查下一候选。
 3. **获取校验值**：优先使用 GitHub 资产的 `digest`（`sha256:` 加 64 位十六进制数），缺失或格式不符时下载文件计算 SHA-256。工作流不读取 `SHA256SUMS.txt`。
-4. **写回清单**：更新该轨道两份清单的版本、下载地址和校验值。工作流申请 `contents: write` 权限，只有清单目录有差异时才提交，最多尝试推送 3 次。
+4. **写回清单**：更新该轨道两份清单的版本、下载地址和校验值；cask 的 `version`、`sha256`、`url` 必须各唯一匹配一行，否则工作流报错终止。工作流申请 `contents: write` 权限，只有清单目录有差异时才提交，最多尝试推送 3 次。
 
 ## 目录结构
 
