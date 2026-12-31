@@ -77,8 +77,9 @@ brew install --cask cardmind-develop # 开发版
 - macOS 产物是 ad hoc 签名、未公证，首次打开可能被 Gatekeeper 拦；按提示在「系统设置 → 隐私与安全性」
   中手动放行。
 - 普通卸载用 `brew uninstall --cask cardmind`（开发版换 `cardmind-develop`）。加 `--zap` 时两条轨道都清理
-  当前 NSH 应用数据 `~/Library/Application Support/com.cardmind.nsh`；开发版 cask 另保留旧版
-  `com.cardmind.go` 的 Application Support / Caches / Logs 清理项。切换版本时如需保留数据，不要加 `--zap`。
+  当前 NSH 应用数据 `~/Library/Application Support/com.cardmind.nsh`；正式版 cask 另清理
+  `~/Library/Application Support/com.cardmind`，开发版 cask 另保留旧版 `com.cardmind.go` 的
+  Application Support / Caches / Logs 清理项。切换版本时如需保留数据，不要加 `--zap`。
 
 ## Android
 
@@ -136,13 +137,13 @@ bump 工作流还保留 `schedule`（cron `*/30 * * * *`，每 30 分钟）轮�
   轨道参数缺失、为空或无效时按 `all` 处理，先 develop 后 stable。
 - 挑选版本：排除 draft。stable 只看 `prerelease: false` 且 tag 为 `vX.Y.Z` 的 release；develop 只看
   `prerelease: true` 且 tag 为 `develop-X.Y.Z-<预发布标识>` 的 release。按 semver 从高到低检查，不按发布时间。
-- 比较与候选：版本基准只取 Scoop 清单的 `version`（任一清单文件缺失就跳过该轨道）。基准可解析时只考虑
-  更高版本，因此同版本重发不刷新校验值；候选 release 必须同时包含对应的 `CardMind-Windows-x64-<版本>.zip`
-  与 `CardMind-macOS-arm64-<版本>.dmg`，否则继续检查下一个候选。
+- 比较与候选：版本基准只取 Scoop 清单的 `version`（该轨道的 Scoop 清单或 cask 任一缺失就跳过该轨道）。
+  基准可解析时只考虑更高版本，因此同版本重发不刷新校验值；候选 release 必须同时包含对应的
+  `CardMind-Windows-x64-<版本>.zip` 与 `CardMind-macOS-arm64-<版本>.dmg`，否则继续检查下一个候选。
 - 获取校验值：优先用资产的 `digest`，缺失或格式不符时下载资产实算 SHA-256；不读取额外校验值文件。
 - 写回清单：只改对应轨道的 `bucket/cardmind{,-develop}.json` 与 `Casks/cardmind{,-develop}.rb` 两份文件
-  （version / url / sha256 或 hash）；cask 的 `version`、`sha256`、`url` 按行首匹配替换第一个匹配行，
-  任一项没有匹配行时报错终止。
+  （version / url / sha256 或 hash）；cask 的 `version`、`sha256`、`url` 按 `^\s*<key>\s+"..."` 匹配替换
+  第一个匹配行，任一项匹配不到时以非零状态终止。
 - 提交推送：`permissions: contents: write`，用默认 `github.token`；只有清单有变化才 commit push，
   最多尝试推送 3 次（失败后 rebase 再试）。concurrency group 为 `bump-cardmind-manifests`，不取消进行中的运行。
 
@@ -150,6 +151,7 @@ bump 工作流还保留 `schedule`（cron `*/30 * * * *`，每 30 分钟）轮�
 
 ```
 .
+├── .gitignore
 ├── README.md
 ├── bucket/
 │   ├── cardmind.json         # stable（Scoop）
