@@ -142,7 +142,7 @@ bump 工作流还保留 `schedule`（cron `*/30 * * * *`，每 30 分钟）轮�
   （version / url / sha256 或 hash）；cask 的 `version`、`sha256`、`url` 按行首匹配替换第一个匹配行，
   任一项没有匹配行时报错终止。
 - 提交推送：`permissions: contents: write`，用默认 `github.token`；只有清单有变化才 commit push，
-  失败最多重试 3 次（rebase 后重试）。concurrency group 为 `bump-cardmind-manifests`，不取消进行中的运行。
+  最多尝试推送 3 次（失败后 rebase 再试）。concurrency group 为 `bump-cardmind-manifests`，不取消进行中的运行。
 
 ## 目录结构
 
