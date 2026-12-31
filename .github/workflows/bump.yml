@@ -1,8 +1,12 @@
 name: Bump CardMind manifests
 
-# 二进制已改为由本仓（alexcdever/packages）release 托管，发版手动进行，
-# 无需再轮询上游（原 CardMind 仓已私有化，也轮询不到）。因此 schedule 定时
-# 轮询已禁用，仅保留 workflow_dispatch 手动入口与 repository_dispatch 兼容入口。
+# 自动链路：CardMind（私有源码仓）CI 发版时在本仓（alexcdever/packages）建同名
+# release，上传安装包、官方 NSH 更新归档与签名更新清单，然后发
+# repository_dispatch（event_type: cardmind-release）触发本 workflow，由本
+# workflow 把最新版本写回 bucket/ 与 Casks/ 下的清单。
+#
+# schedule 每 30 分钟轮询本仓 release 作为兜底，dispatch 丢失或手动补发时
+# 仍能追上最新版本。
 #
 #   beta   轨道 = 最新 prerelease:true 且 tag 形如 beta-<semver> 的 release
 #   stable 轨道 = 最新 prerelease:false 且 tag 形如 v<semver> 的 release
@@ -10,11 +14,12 @@ name: Bump CardMind manifests
 #
 # 触发方式：
 #   workflow_dispatch   手动跑（tracks 可选 all/beta/stable）
-#   repository_dispatch 兼容旧链路：client_payload.channel 指定轨道，
+#   repository_dispatch CardMind 发版后自动触发：client_payload.channel 指定轨道，
 #                       缺 channel 时按 all 处理
+#   schedule            定时兜底轮询
 on:
-  # schedule:            # 已禁用：二进制托管本仓，发版手动，无需轮询上游
-  #   - cron: '*/30 * * * *'
+  schedule:
+    - cron: '*/30 * * * *'
   workflow_dispatch:
     inputs:
       tracks:
@@ -44,7 +49,7 @@ jobs:
       - name: Poll CardMind releases and bump manifests
         env:
           GH_TOKEN: ${{ github.token }}
-          UPSTREAM_REPO: alexcdever/CardMind
+          UPSTREAM_REPO: alexcdever/packages
           DISPATCH_CHANNEL: ${{ github.event.client_payload.channel }}
           DISPATCH_TAG: ${{ github.event.client_payload.tag }}
           DISPATCH_VERSION: ${{ github.event.client_payload.version }}
