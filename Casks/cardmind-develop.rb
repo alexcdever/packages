@@ -1,4 +1,4 @@
-cask "cardmind-beta" do
+cask "cardmind-develop" do
   version "0.1.0-beta.2"
   sha256 "79c512ee60dde0f2913a476589eb65dc923198f65ea83a07d316e9f8aeab5d7f"
 
