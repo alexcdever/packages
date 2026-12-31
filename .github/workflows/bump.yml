@@ -8,12 +8,12 @@ name: Bump CardMind manifests
 # schedule 每 30 分钟轮询本仓 release 作为兜底，dispatch 丢失或手动补发时
 # 仍能追上最新版本。
 #
-#   beta   轨道 = 最新 prerelease:true 且 tag 形如 beta-<semver> 的 release
-#   stable 轨道 = 最新 prerelease:false 且 tag 形如 v<semver> 的 release
+#   develop 轨道 = 最新 prerelease:true 且 tag 形如 develop-<semver> 的 release
+#   stable  轨道 = 最新 prerelease:false 且 tag 形如 v<semver> 的 release
 # 比清单新就更新对应两份文件（version + url + sha256/hash），否则什么都不做。
 #
 # 触发方式：
-#   workflow_dispatch   手动跑（tracks 可选 all/beta/stable）
+#   workflow_dispatch   手动跑（tracks 可选 all/develop/stable）
 #   repository_dispatch CardMind 发版后自动触发：client_payload.channel 指定轨道，
 #                       缺 channel 时按 all 处理
 #   schedule            定时兜底轮询
@@ -27,7 +27,7 @@ on:
         required: false
         default: all
         type: choice
-        options: [all, beta, stable]
+        options: [all, develop, stable]
   repository_dispatch:
     types: [cardmind-release]
 
@@ -78,10 +78,10 @@ jobs:
               sel = (os.environ.get("DISPATCH_CHANNEL") or "all").strip() or "all"
           else:
               sel = "all"
-          if sel not in ("all", "beta", "stable"):
+          if sel not in ("all", "develop", "stable"):
               print(f"::warning::轨道选择 '{sel}' 无效，按 all 处理")
               sel = "all"
-          tracks = ["beta", "stable"] if sel == "all" else [sel]
+          tracks = ["develop", "stable"] if sel == "all" else [sel]
           print(f"event={event} tracks={tracks}")
 
           # ---- 拉取公开 release 列表（按创建时间倒序） ----
@@ -116,11 +116,11 @@ jobs:
 
           # ---- 每条轨道挑候选 release ----
           # 注意：不能依赖 API 返回的 created_at 顺序——release 重建/重发会打乱
-          # 时间序（上游 beta.9 的时间戳晚于 beta.10~15）。按 semver 取最大，
+          # 时间序（上游 develop.9 的时间戳晚于 develop.10~15）。按 semver 取最大，
           # 再要求资产命名合规（老命名资产不算合规候选，继续往下看）。
           def newest(track):
-              want_pre = (track == "beta")
-              tag_re = (r"beta-(\d+\.\d+\.\d+-[0-9A-Za-z.-]+)" if track == "beta"
+              want_pre = (track == "develop")
+              tag_re = (r"develop-(\d+\.\d+\.\d+-[0-9A-Za-z.-]+)" if track == "develop"
                         else r"v(\d+\.\d+\.\d+)")
               out = []
               for r in releases:
@@ -137,7 +137,7 @@ jobs:
               return (f"CardMind-Windows-x64-{version}.zip" in names
                       and f"CardMind-macOS-arm64-{version}.dmg" in names)
 
-          suffixes = {"beta": "-beta", "stable": ""}
+          suffixes = {"develop": "-develop", "stable": ""}
 
           def find_asset(assets, name):
               for a in assets:
