@@ -1,8 +1,8 @@
 cask "cardmind-beta" do
-  version "0.1.0-beta.2"
-  sha256 "79c512ee60dde0f2913a476589eb65dc923198f65ea83a07d316e9f8aeab5d7f"
+  version "0.1.3-beta.70"
+  sha256 "f94ecdb0ac6277e7cdd00500431201ea0f38db038894e16bb199eb425afbfc39"
 
-  url "https://github.com/alexcdever/packages/releases/download/beta-0.1.0-beta.2/CardMind-macOS-arm64-0.1.0-beta.2.dmg"
+  url "https://github.com/alexcdever/packages/releases/download/beta-0.1.3-beta.70/CardMind-macOS-arm64-0.1.3-beta.70.dmg"
   name "CardMind"
   desc "跨设备笔记同步应用（NSH 前端 + Rust 内核，iroh 直连 + Loro CRDT）"
   homepage "https://github.com/alexcdever/packages"
