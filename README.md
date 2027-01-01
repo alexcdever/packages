@@ -88,8 +88,8 @@ brew install --cask cardmind-develop # 开发版
 ## 核对清单里的校验值
 
 清单中的 `hash`（Scoop）与 `sha256`（Homebrew cask）由 bump workflow 自动回填：优先取 GitHub release
-资产的 `digest`（`sha256:` 加 64 位十六进制），缺失时下载资产实算 SHA-256。需要人工核对时，下载对应资产
-本地计算 SHA-256 与清单对比即可：
+资产的 `digest`（`sha256:` 加 64 位十六进制），缺失或格式不符时下载资产实算 SHA-256。需要人工核对时，
+下载对应资产本地计算 SHA-256 与清单对比即可：
 
 | 清单字段 | 对应的下载文件 |
 |---|---|
@@ -138,8 +138,9 @@ bump 工作流还保留 `schedule`（cron `*/30 * * * *`，每 30 分钟）轮�
 - 挑选版本：排除 draft。stable 只看 `prerelease: false` 且 tag 为 `vX.Y.Z` 的 release；develop 只看
   `prerelease: true` 且 tag 为 `develop-X.Y.Z-<预发布标识>` 的 release。按 semver 从高到低检查，不按发布时间。
 - 比较与候选：版本基准只取 Scoop 清单的 `version`（该轨道的 Scoop 清单或 cask 任一缺失就跳过该轨道）。
-  基准可解析时只考虑更高版本，因此同版本重发不刷新校验值；候选 release 必须同时包含对应的
-  `CardMind-Windows-x64-<版本>.zip` 与 `CardMind-macOS-arm64-<版本>.dmg`，否则继续检查下一个候选。
+  基准可解析时只考虑更高版本，因此同版本重发不刷新校验值；不可解析时不做版本比较，取最新合规候选。
+  候选 release 必须同时包含对应的 `CardMind-Windows-x64-<版本>.zip` 与
+  `CardMind-macOS-arm64-<版本>.dmg`，否则继续检查下一个候选。
 - 获取校验值：优先用资产的 `digest`，缺失或格式不符时下载资产实算 SHA-256；不读取额外校验值文件。
 - 写回清单：只改对应轨道的 `bucket/cardmind{,-develop}.json` 与 `Casks/cardmind{,-develop}.rb` 两份文件
   （version / url / sha256 或 hash）；cask 的 `version`、`sha256`、`url` 按 `^\s*<key>\s+"..."` 匹配替换
